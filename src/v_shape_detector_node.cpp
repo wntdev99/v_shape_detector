@@ -104,6 +104,8 @@ public:
     declare_parameter("publish_markers", true);
 
     loadParams();
+    param_cb_handle_ = add_on_set_parameters_callback(
+      std::bind(&VShapeDetectorNode::onParamsChanged, this, std::placeholders::_1));
 
     // ---- TF ---------------------------------------------------------------
     tf_buffer_ = std::make_unique<tf2_ros::Buffer>(this->get_clock());
@@ -171,6 +173,8 @@ private:
   std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
   std::unique_ptr<tf2_ros::TransformBroadcaster> tf_broadcaster_;
 
+  rclcpp::node_interfaces::OnSetParametersCallbackHandle::SharedPtr param_cb_handle_;
+
   // -------------------------------------------------------------------------
   void loadParams()
   {
@@ -188,8 +192,20 @@ private:
     child_frame_ = get_parameter("child_frame").as_string();
     tf_timeout_ = get_parameter("tf_timeout").as_double();
     detection_timeout_ = get_parameter("detection_timeout").as_double();
-    position_filter_alpha_ = get_parameter("position_filter_alpha").as_double();
+    position_filter_alpha_ = std::clamp(
+      get_parameter("position_filter_alpha").as_double(), 0.0, 1.0);
     publish_markers_ = get_parameter("publish_markers").as_bool();
+  }
+
+  // -------------------------------------------------------------------------
+  rcl_interfaces::msg::SetParametersResult onParamsChanged(
+    const std::vector<rclcpp::Parameter> &)
+  {
+    loadParams();
+    RCLCPP_INFO(get_logger(), "Parameters updated dynamically");
+    rcl_interfaces::msg::SetParametersResult result;
+    result.successful = true;
+    return result;
   }
 
   // -------------------------------------------------------------------------
